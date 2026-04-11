@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: customer-success-api-service
+  namespace: customer-success-fte
+spec:
+  type: ClusterIP
+  selector:
+    app: customer-success-api
+  ports:
+  - name: http
+    port: 80
+    targetPort: 8000
+    protocol: TCP

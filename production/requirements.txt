@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+pydantic
+sqlalchemy
+asyncpg
+aiokafka
+prometheus-client
+python-dotenv
+httpx

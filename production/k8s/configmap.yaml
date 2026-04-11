@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: customer-success-config
+  namespace: customer-success-fte
+data:
+  APP_NAME: "Customer Success Digital FTE"
+  APP_ENV: "production"
+  DEBUG: "false"
+  LOG_LEVEL: "INFO"
+  LLM_MODEL: "openrouter/auto"
+  EMBEDDING_MODEL: "text-embedding-3-small"
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  KAFKA_GROUP_ID: "customer-success-worker"
