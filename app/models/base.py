@@ -5,10 +5,9 @@ Declarative base class for all SQLAlchemy models with common mixins.
 """
 
 from datetime import datetime
-from typing import Optional
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
 from sqlalchemy import DateTime, func
-import uuid
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class Base(DeclarativeBase):

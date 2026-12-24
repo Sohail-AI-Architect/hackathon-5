@@ -5,11 +5,13 @@ Database operations for Message model.
 """
 
 from typing import Dict, List, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
 from uuid import UUID
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models import Message
+
 from .base import CRUDBase
 
 
@@ -27,6 +29,7 @@ class CRUDMessage(CRUDBase):
         sender_type: str,
         content: str,
         sender_id: Optional[UUID] = None,
+        message_id: Optional[UUID] = None,
         message_type: str = "text",
         channel_message_id: Optional[str] = None,
         raw_payload: Optional[Dict] = None,
@@ -41,6 +44,7 @@ class CRUDMessage(CRUDBase):
             sender_type: 'customer', 'agent', or 'system'
             content: Message content
             sender_id: UUID of sender (customer, agent, or None for system)
+            message_id: Optional explicit UUID (used to align events and DB rows)
             message_type: Type of message (text, image, file, audio, video)
             channel_message_id: Original channel message ID (for deduplication)
             raw_payload: Full original payload from channel
@@ -59,6 +63,8 @@ class CRUDMessage(CRUDBase):
             "raw_payload": raw_payload or {},
             "extra_data": metadata or {}
         }
+        if message_id is not None:
+            obj_in["id"] = message_id
         return await self.create(session, obj_in)
 
     async def get_by_conversation(
@@ -80,13 +86,16 @@ class CRUDMessage(CRUDBase):
         Returns:
             List of messages ordered by created_at
         """
-        return await self.list(
-            session,
-            skip=skip,
-            limit=limit,
-            order_by=Message.created_at,
-            conversation_id=conversation_id
+        from sqlalchemy import select
+
+        result = await session.execute(
+            select(Message)
+            .where(Message.conversation_id == conversation_id)
+            .order_by(Message.created_at.asc(), Message.id.asc())
+            .offset(skip)
+            .limit(limit)
         )
+        return list(result.scalars().all())
 
     async def get_latest(
         self,
@@ -106,7 +115,6 @@ class CRUDMessage(CRUDBase):
             List of latest messages
         """
         from sqlalchemy import select
-        from sqlalchemy.orm import selectinload
 
         result = await session.execute(
             select(Message)

@@ -6,17 +6,17 @@ Provides subscription to topics and message handling callbacks.
 """
 
 import json
-import logging
-from typing import Callable, Dict, Any, Optional, List
-from datetime import datetime
+import uuid
+from typing import Any, Callable, Dict, List, Optional
+
 from aiokafka import AIOKafkaConsumer
 from aiokafka.errors import KafkaError
-import uuid
 
 from app.core.config import settings
+from app.core.logging_config import get_logger
 from app.events.topics import KafkaTopics
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class KafkaConsumer:
@@ -52,11 +52,12 @@ class KafkaConsumer:
             logger.warning("Consumer already started")
             return
 
-        # Subscribe to all topics
+        # Topics are subscribed explicitly in subscribe() so consumers can be
+        # shared by workers/dispatchers with different handler sets.
         topics = [topic.name for topic in KafkaTopics.get_all_topics()]
+        logger.debug("Prepared topics for subscription", topics=topics)
 
         self._consumer = AIOKafkaConsumer(
-            *topics,
             bootstrap_servers=self._bootstrap_servers,
             group_id=self._group_id,
             value_deserializer=lambda v: json.loads(v.decode('utf-8')),
@@ -78,15 +79,24 @@ class KafkaConsumer:
             )
         except KafkaError as e:
             logger.error("Failed to start Kafka consumer", error=str(e))
+            await self._safe_stop()
             raise
+
+    async def _safe_stop(self) -> None:
+        """Best-effort cleanup after a failed start."""
+        if self._consumer is not None:
+            try:
+                await self._consumer.stop()
+            except Exception:  # pragma: no cover - defensive cleanup
+                logger.warning("Failed to stop Kafka consumer during cleanup")
+            finally:
+                self._consumer = None
+                self._running = False
 
     async def stop(self) -> None:
         """Stop the Kafka consumer."""
-        if self._consumer is not None:
-            await self._consumer.stop()
-            self._consumer = None
-            self._running = False
-            logger.info("Kafka consumer stopped")
+        await self._safe_stop()
+        logger.info("Kafka consumer stopped")
 
     def handler(self, topic: KafkaTopics):
         """
@@ -115,7 +125,7 @@ class KafkaConsumer:
             raise RuntimeError("Consumer not started. Call await consumer.start() first.")
 
         topics = [topic.name for topic in KafkaTopics.get_all_topics()]
-        await self._consumer.subscribe(topics=topics)
+        self._consumer.subscribe(topics=topics)
         logger.info("Subscribed to topics", topics=topics)
 
     async def consume(self) -> None:

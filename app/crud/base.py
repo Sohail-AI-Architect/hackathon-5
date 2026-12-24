@@ -4,11 +4,12 @@ Base CRUD Operations
 Generic CRUD operations that can be reused across all models.
 """
 
-from typing import Any, Dict, Generic, List, Optional, Type, TypeVar
-from sqlalchemy import select, update, delete, func
+from typing import Any, Dict, List, Optional, Type, TypeVar
+from uuid import UUID
+
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import MappedColumn
-from uuid import UUID
 
 ModelType = TypeVar("ModelType")
 

@@ -4,13 +4,21 @@ Conversation Model
 Thread of messages grouped by context.
 """
 
-from datetime import datetime
-from typing import Optional, List
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import String, UUID, JSON, CheckConstraint, Index, func, desc, DateTime
 import uuid
+from datetime import datetime
+from typing import TYPE_CHECKING, List, Optional
+
+from sqlalchemy import JSON, UUID, CheckConstraint, DateTime, ForeignKey, Index, String, desc
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.agent_metric import AgentMetric
+    from app.models.channel_config import ChannelConfig
+    from app.models.customer import Customer
+    from app.models.message import Message
+    from app.models.ticket import Ticket
 
 
 class Conversation(Base, TimestampMixin):
@@ -27,10 +35,12 @@ class Conversation(Base, TimestampMixin):
     # Foreign keys
     customer_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("customers.id", ondelete="CASCADE"),
         nullable=False
     )
     channel_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("channel_configs.id"),
         nullable=False
     )
 

@@ -1,62 +1,86 @@
 """
 Logging Configuration
 
-Production-ready structured logging setup.
+Structured logging via structlog. Every module gets a bound structlog logger so
+keyword-style events work consistently (e.g. logger.info("event", key=value)).
+Development renders human-readable lines; production renders JSON.
 """
 
+from __future__ import annotations
+
 import logging
-import sys
 import os
-from json import JSONEncoder
+import sys
 from typing import Any
 
+import structlog
 
-class JsonEncoder(JSONEncoder):
-    """Custom JSON encoder for logging."""
 
-    def default(self, obj: Any) -> Any:
-        if hasattr(obj, "__dict__"):
-            return obj.__dict__
-        return str(obj)
+class _StdoutProxy:
+    """File-like proxy that resolves ``sys.stdout`` on every write.
+
+    Capturing the stream at configuration time would keep a stale reference
+    after test runners or reloaders replace ``sys.stdout``. Resolving it lazily
+    keeps log output attached to the current stream.
+    """
+
+    def write(self, message: str) -> int:
+        return sys.stdout.write(message)
+
+    def flush(self) -> None:
+        sys.stdout.flush()
+
+
+def _configured() -> bool:
+    return bool(structlog.is_configured())
 
 
 def setup_logging() -> None:
-    """Configure structured logging for the application."""
+    """Configure structlog and standard logging for the application."""
+    log_level_name = os.getenv("LOG_LEVEL", "INFO").upper()
+    log_level = getattr(logging, log_level_name, logging.INFO)
 
-    log_level = os.getenv("LOG_LEVEL", "INFO").upper()
-
-    # Root logger configuration
+    # Standard library logging (used by uvicorn, sqlalchemy, third-party libs)
     root_logger = logging.getLogger()
     root_logger.setLevel(log_level)
-
-    # Remove existing handlers
     for handler in root_logger.handlers[:]:
         root_logger.removeHandler(handler)
-
-    # Console handler with JSON formatting for production
-    handler = logging.StreamHandler(sys.stdout)
-
-    if os.getenv("APP_ENV") == "production":
-        # JSON format for production (structured logging)
-        formatter = logging.Formatter(
-            '{"timestamp": "%(asctime)s", "level": "%(levelname)s", '
-            '"name": "%(name)s", "message": "%(message)s"}'
-        )
-    else:
-        # Human-readable format for development
-        formatter = logging.Formatter(
+    handler = logging.StreamHandler(_StdoutProxy())
+    handler.setFormatter(
+        logging.Formatter(
             "%(asctime)s - %(name)s - %(levelname)s - %(message)s",
-            datefmt="%Y-%m-%d %H:%M:%S"
+            datefmt="%Y-%m-%d %H:%M:%S",
         )
-
-    handler.setFormatter(formatter)
+    )
     root_logger.addHandler(handler)
-
-    # Third-party loggers (reduce noise)
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
     logging.getLogger("sqlalchemy.engine").setLevel(logging.WARNING)
 
+    shared_processors: list[Any] = [
+        structlog.contextvars.merge_contextvars,
+        structlog.processors.add_log_level,
+        structlog.processors.TimeStamper(fmt="iso", utc=True),
+        structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
+    ]
 
-def get_logger(name: str) -> logging.Logger:
-    """Get a logger instance with the given name."""
-    return logging.getLogger(name)
+    if os.getenv("APP_ENV", "development").lower() == "production":
+        renderer: Any = structlog.processors.JSONRenderer()
+    else:
+        renderer = structlog.dev.ConsoleRenderer(colors=False)
+
+    structlog.configure(
+        processors=[*shared_processors, renderer],
+        wrapper_class=structlog.make_filtering_bound_logger(log_level),
+        logger_factory=structlog.PrintLoggerFactory(file=_StdoutProxy()),
+        cache_logger_on_first_use=False,
+    )
+
+
+def get_logger(name: str | None = None) -> Any:
+    """Return a structlog logger supporting keyword-style structured events."""
+    if not _configured():
+        # Default structlog behaviour already accepts keyword arguments; keep
+        # output stable even when a module is imported outside the app entrypoint.
+        setup_logging()
+    return structlog.get_logger(name)

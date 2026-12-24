@@ -7,6 +7,7 @@ Centralized topic definitions for the event streaming architecture.
 from dataclasses import dataclass
 from typing import Tuple
 
+
 @dataclass(frozen=True)
 class KafkaTopic:
     """Kafka topic configuration."""

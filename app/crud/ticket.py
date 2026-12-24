@@ -4,13 +4,15 @@ Ticket CRUD Operations
 Database operations for Ticket model.
 """
 
+from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional
-from datetime import datetime, timedelta
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
 from uuid import UUID
 
-from app.models import Ticket, Conversation, Customer
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Ticket
+
 from .base import CRUDBase
 
 
@@ -44,7 +46,7 @@ class CRUDTicket(CRUDBase):
         Returns:
             Created Ticket
         """
-        sla_deadline = datetime.utcnow() + timedelta(hours=sla_hours)
+        sla_deadline = datetime.now(timezone.utc) + timedelta(hours=sla_hours)
 
         obj_in = {
             "conversation_id": conversation_id,
@@ -141,13 +143,14 @@ class CRUDTicket(CRUDBase):
 
         update_data = {
             "status": "resolved",
-            "resolved_at": datetime.utcnow()
+            "resolved_at": datetime.now(timezone.utc)
         }
 
         if resolution_notes:
-            if not ticket.extra_data:
-                ticket.extra_data = {}
-            ticket.extra_data["resolution_notes"] = resolution_notes
+            update_data["extra_data"] = {
+                **(ticket.extra_data or {}),
+                "resolution_notes": resolution_notes,
+            }
 
         ticket = await self.update(session, ticket, update_data)
         return ticket
@@ -193,7 +196,7 @@ class CRUDTicket(CRUDBase):
         result = await session.execute(
             select(Ticket).where(
                 Ticket.status.in_(["open", "in_progress"]),
-                Ticket.sla_deadline < datetime.utcnow()
+                Ticket.sla_deadline < datetime.now(timezone.utc)
             )
         )
         return result.scalars().all()

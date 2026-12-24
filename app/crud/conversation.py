@@ -5,11 +5,13 @@ Database operations for Conversation model.
 """
 
 from typing import Dict, List, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, update
 from uuid import UUID
 
-from app.models import Conversation, Customer, ChannelConfig
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models import Conversation
+
 from .base import CRUDBase
 
 
@@ -76,6 +78,22 @@ class CRUDConversation(CRUDBase):
             customer_id=customer_id
         )
 
+    async def get_open_by_customer(
+        self,
+        session: AsyncSession,
+        customer_id: UUID
+    ) -> List[Conversation]:
+        """Get non-closed conversations for a customer, most recent first."""
+        result = await session.execute(
+            select(Conversation)
+            .where(
+                Conversation.customer_id == customer_id,
+                Conversation.status.in_(["active", "pending", "escalated"])
+            )
+            .order_by(Conversation.updated_at.desc())
+        )
+        return result.scalars().all()
+
     async def get_active_by_customer(
         self,
         session: AsyncSession,
@@ -120,7 +138,7 @@ class CRUDConversation(CRUDBase):
         Returns:
             Updated Conversation or None
         """
-        from datetime import datetime
+        from datetime import datetime, timezone
 
         conversation = await self.get(session, conversation_id)
         if not conversation:
@@ -129,7 +147,7 @@ class CRUDConversation(CRUDBase):
         update_data = {"status": status}
 
         if status == "closed" and closed_at:
-            update_data["closed_at"] = datetime.utcnow()
+            update_data["closed_at"] = datetime.now(timezone.utc)
 
         conversation = await self.update(session, conversation, update_data)
         return conversation
@@ -150,7 +168,6 @@ class CRUDConversation(CRUDBase):
             Conversation with latest message or None
         """
         from sqlalchemy.orm import selectinload
-        from sqlalchemy import desc
 
         result = await session.execute(
             select(Conversation)

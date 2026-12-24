@@ -5,9 +5,10 @@ Common message format for all channels.
 These models normalize inbound/outbound messages across channels.
 """
 
-from typing import Optional, Dict, Any, List
-from pydantic import BaseModel, Field
+from typing import Any, Dict, Optional
 from uuid import UUID
+
+from pydantic import BaseModel, Field
 
 
 class InboundMessage(BaseModel):
@@ -56,7 +57,7 @@ class WhatsAppWebhookPayload(BaseModel):
     NumMedia: str = Field(default="0", description="Number of media attachments")
     MediaUrl0: Optional[str] = Field(default=None, description="First media URL if present")
     MessageType: str = Field(default="text", description="Message type from Twilio")
-    Timestamp: str = Field(..., description="Message timestamp")
+    Timestamp: Optional[str] = Field(default=None, description="Message timestamp")
 
 
 class GmailWebhookPayload(BaseModel):

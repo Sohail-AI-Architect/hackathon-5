@@ -5,11 +5,12 @@ Database operations for AgentMetric model.
 """
 
 from typing import Any, Dict, List, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
-from decimal import Decimal
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import AgentMetric
+
 from .base import CRUDBase
 
 
@@ -65,7 +66,7 @@ class CRUDAgentMetric(CRUDBase):
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
             "latency_ms": latency_ms,
-            "confidence_score": Decimal(str(confidence_score)) if confidence_score is not None else None,
+            "confidence_score": float(confidence_score) if confidence_score is not None else None,
             "model_used": model_used,
             "tool_calls": tool_calls,
             "tool_response_time_ms": tool_response_time_ms,
@@ -115,10 +116,11 @@ class CRUDAgentMetric(CRUDBase):
         Returns:
             Dictionary with aggregates (avg latency, total tokens, total calls, error rate)
         """
-        from sqlalchemy import select, func
-        from datetime import datetime, timedelta
+        from datetime import datetime, timedelta, timezone
 
-        cutoff_time = datetime.utcnow() - timedelta(hours=hours)
+        from sqlalchemy import func, select
+
+        cutoff_time = datetime.now(timezone.utc) - timedelta(hours=hours)
 
         stmt = select(
             func.count().label("total_calls"),

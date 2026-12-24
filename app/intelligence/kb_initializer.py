@@ -2,17 +2,20 @@
 Knowledge Base Initializer
 
 Utilities for populating the knowledge base with embeddings.
-Run this script to seed the knowledge base with articles.
+Run this module to seed the knowledge base with sample articles.
 """
 
 import asyncio
 from typing import List
-from app.core.database import get_db
-from app.models import KnowledgeBase
-from app.intelligence.embeddings import embedding_service
-from app.crud.base import CRUDBase
 
-crud_kb = CRUDBase(KnowledgeBase)
+from sqlalchemy import func, select
+
+from app.core.database import session_scope
+from app.core.logging_config import get_logger, setup_logging
+from app.intelligence.embeddings import embedding_service
+from app.models import KnowledgeBase
+
+logger = get_logger(__name__)
 
 
 # Sample knowledge base articles
@@ -33,14 +36,14 @@ SAMPLE_ARTICLES = [
         If you don't receive an email, check your spam folder.
         """,
         "category": "account",
-        "tags": ["password", "security", "login", "account"]
+        "tags": ["password", "security", "login", "account"],
     },
     {
         "title": "Configuring Two-Factor Authentication (2FA)",
         "content": """
         Enable 2FA for enhanced security:
 
-        1. Navigate to Settings → Security
+        1. Navigate to Settings -> Security
         2. Click "Enable Two-Factor Authentication"
         3. Scan the QR code with your authenticator app (Google Authenticator, Authy, etc.)
         4. Enter the 6-digit code from your app
@@ -49,7 +52,7 @@ SAMPLE_ARTICLES = [
         Once enabled, you'll need your phone (or backup codes) when logging in.
         """,
         "category": "security",
-        "tags": ["2fa", "security", "authentication", "mfa"]
+        "tags": ["2fa", "security", "authentication", "mfa"],
     },
     {
         "title": "Upgrading Your Subscription Plan",
@@ -57,7 +60,7 @@ SAMPLE_ARTICLES = [
         To upgrade your subscription:
 
         1. Log in to your account
-        2. Go to Billing → Subscription
+        2. Go to Billing -> Subscription
         3. Click "Change Plan"
         4. Select the new plan you want
         5. Review the changes and confirm
@@ -68,7 +71,7 @@ SAMPLE_ARTICLES = [
         Need help? Contact support for assistance with enterprise plans.
         """,
         "category": "billing",
-        "tags": ["subscription", "billing", "upgrade", "pricing"]
+        "tags": ["subscription", "billing", "upgrade", "pricing"],
     },
     {
         "title": "API Rate Limits and Best Practices",
@@ -88,7 +91,7 @@ SAMPLE_ARTICLES = [
         Exceeding limits will result in temporary blocks.
         """,
         "category": "api",
-        "tags": ["api", "rate-limit", "integration", "developer"]
+        "tags": ["api", "rate-limit", "integration", "developer"],
     },
     {
         "title": "Troubleshooting Integration Issues",
@@ -118,16 +121,16 @@ SAMPLE_ARTICLES = [
         Still stuck? Create a support ticket with request IDs and error details.
         """,
         "category": "support",
-        "tags": ["troubleshooting", "integration", "errors", "debugging"]
+        "tags": ["troubleshooting", "integration", "errors", "debugging"],
     },
 ]
 
 
 async def generate_embedding_for_article(article: dict) -> List[float]:
-    """Generate embedding for an article."""
+    """Generate an embedding for a single article."""
     return await embedding_service.embed_knowledge_article(
         title=article["title"],
-        content=article["content"]
+        content=article["content"],
     )
 
 
@@ -141,11 +144,9 @@ async def seed_knowledge_base(db, articles: List[dict]) -> None:
     """
     logger.info("Starting knowledge base seeding", article_count=len(articles))
 
-    # Generate embeddings for all articles
     texts = [f"{a['title']}\n\n{a['content']}" for a in articles]
     embeddings = await embedding_service.generate_embeddings_batch(texts)
 
-    # Create records
     for idx, article in enumerate(articles):
         kb_entry = KnowledgeBase(
             title=article["title"],
@@ -155,7 +156,7 @@ async def seed_knowledge_base(db, articles: List[dict]) -> None:
             tags=article["tags"],
             source_url=None,
             is_active=True,
-            version=1
+            version=1,
         )
         db.add(kb_entry)
         logger.debug("Added knowledge article", title=article["title"][:50])
@@ -164,45 +165,34 @@ async def seed_knowledge_base(db, articles: List[dict]) -> None:
     logger.info("Knowledge base seeding complete", count=len(articles))
 
 
-async def list_knowledge_base() -> List[KnowledgeBase]:
-    """List all knowledge base entries."""
-    async for db in get_db():
-        result = await db.execute(
-            select(KnowledgeBase).where(KnowledgeBase.is_active == True)
-        )
-        return result.scalars().all()
+async def list_knowledge_base(db) -> List[KnowledgeBase]:
+    """List active knowledge base entries using the provided session."""
+    result = await db.execute(
+        select(KnowledgeBase)
+        .where(KnowledgeBase.is_active == True)  # noqa: E712
+        .order_by(KnowledgeBase.created_at.asc())
+    )
+    return list(result.scalars().all())
 
 
-async def main():
-    """Entrypoint for seeding knowledge base."""
-    import sys
-    logging.basicConfig(level=logging.INFO)
+async def main() -> None:
+    """Entrypoint for seeding the knowledge base."""
+    setup_logging()
 
-    async for db in get_db():
-        try:
-            # Check existing count
-            from sqlalchemy import func
-            result = await db.execute(
-                select(func.count()).select_from(KnowledgeBase)
-            )
-            count = result.scalar_one()
+    async with session_scope() as db:
+        result = await db.execute(select(func.count()).select_from(KnowledgeBase))
+        count = result.scalar_one()
 
-            if count > 0:
-                print(f"Knowledge base already has {count} articles. Skipping.")
-                sys.exit(0)
+        if count > 0:
+            print(f"Knowledge base already has {count} articles. Skipping.")
+            return
 
-            # Seed articles
-            await seed_knowledge_base(db, SAMPLE_ARTICLES)
-            print(f"Successfully seeded {len(SAMPLE_ARTICLES)} articles.")
+        await seed_knowledge_base(db, SAMPLE_ARTICLES)
+        print(f"Successfully seeded {len(SAMPLE_ARTICLES)} articles.")
 
-            # List them
-            articles = await list_knowledge_base()
-            for art in articles:
-                print(f"- {art.title} ({art.category})")
-
-        except Exception as e:
-            print(f"Error seeding knowledge base: {e}")
-            sys.exit(1)
+        articles = await list_knowledge_base(db)
+        for art in articles:
+            print(f"- {art.title} ({art.category})")
 
 
 if __name__ == "__main__":

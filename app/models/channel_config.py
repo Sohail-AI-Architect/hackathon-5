@@ -4,12 +4,16 @@ Channel Config Model
 Channel integration configurations.
 """
 
-from typing import Optional, List
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import String, UUID, JSON, Boolean, Integer, CheckConstraint, Index
 import uuid
+from typing import TYPE_CHECKING, List, Optional
+
+from sqlalchemy import JSON, UUID, Boolean, CheckConstraint, Index, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.conversation import Conversation
 
 
 class ChannelConfig(Base, TimestampMixin):

@@ -4,12 +4,17 @@ Message Model
 Individual message within a conversation.
 """
 
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import String, UUID, JSON, CheckConstraint, Index, func, desc
 import uuid
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import JSON, UUID, CheckConstraint, ForeignKey, Index, String, desc
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.agent_metric import AgentMetric
+    from app.models.conversation import Conversation
 
 
 class Message(Base, TimestampMixin):
@@ -26,6 +31,7 @@ class Message(Base, TimestampMixin):
     # Foreign keys
     conversation_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
         nullable=False
     )
 

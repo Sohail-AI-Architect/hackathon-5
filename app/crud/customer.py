@@ -5,10 +5,13 @@ Database operations for Customer and CustomerIdentifier models.
 """
 
 from typing import Any, Dict, List, Optional
-from sqlalchemy.ext.asyncio import AsyncSession
 from uuid import UUID
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models import Customer, CustomerIdentifier
+
 from .base import CRUDBase
 
 
@@ -22,9 +25,9 @@ class CRUDCustomer(CRUDBase):
         self,
         session: AsyncSession,
         obj_in: Optional[Dict[str, Any]] = None,
-        identifier_type: str = None,
-        identifier_value: str = None,
-        channel: str = None,
+        identifier_type: Optional[str] = None,
+        identifier_value: Optional[str] = None,
+        channel: Optional[str] = None,
         is_primary: bool = True,
         metadata: Optional[Dict] = None
     ) -> Customer:
@@ -85,8 +88,6 @@ class CRUDCustomer(CRUDBase):
         Returns:
             Customer or None if not found
         """
-        from sqlalchemy import select
-
         result = await session.execute(
             select(Customer)
             .join(CustomerIdentifier)
@@ -152,8 +153,6 @@ class CRUDCustomer(CRUDBase):
         Returns:
             List of customers
         """
-        from sqlalchemy import select
-
         result = await session.execute(
             select(Customer)
             .join(CustomerIdentifier)
@@ -175,6 +174,24 @@ class CRUDCustomerIdentifier(CRUDBase):
 
     def __init__(self):
         super().__init__(CustomerIdentifier)
+
+    async def find_by_type_value(
+        self,
+        session: AsyncSession,
+        identifier_type: str,
+        identifier_value: str,
+    ) -> Optional[CustomerIdentifier]:
+        """Find any identifier matching type+value across all channels."""
+        result = await session.execute(
+            select(CustomerIdentifier)
+            .where(
+                CustomerIdentifier.identifier_type == identifier_type,
+                CustomerIdentifier.identifier_value == identifier_value,
+            )
+            .order_by(CustomerIdentifier.created_at.asc())
+            .limit(1)
+        )
+        return result.scalar_one_or_none()
 
     async def get_by_value(
         self,
@@ -218,8 +235,6 @@ class CRUDCustomerIdentifier(CRUDBase):
         Returns:
             Primary CustomerIdentifier or None
         """
-        from sqlalchemy import select
-
         query = select(CustomerIdentifier).where(
             CustomerIdentifier.customer_id == customer_id,
             CustomerIdentifier.is_primary == True  # noqa: E712

@@ -1,275 +1,303 @@
 #!/usr/bin/env python3
 """
-End-to-End Integration Verification
+Offline Integration Smoke Check
 
-This script verifies all system components are properly integrated
-and ready for deployment. It does NOT require external services running,
-but checks that all code can be imported and configured correctly.
+Verifies configuration, imports, ORM metadata, Kafka topics, agent tools,
+channel wiring, and FastAPI routes without connecting to external services.
+Runtime behavior (PostgreSQL/pgvector, Kafka, HTTP) is covered by pytest and
+the Docker Compose stack.
+
+Requires DATABASE_URL and OPENROUTER_API_KEY (see .env.example).
 """
 
+from __future__ import annotations
+
 import sys
-import asyncio
-from importlib import import_module
-from uuid import uuid4
-
-# Test results
-passed = []
-failed = []
-skipped = []
+from typing import Callable, List, Tuple
 
 
-def check(description, test_func):
-    """Run a test and record result."""
+def _utf8_stdio() -> None:
+    """Avoid UnicodeEncodeError on legacy Windows consoles."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
+passed: List[str] = []
+failed: List[Tuple[str, str]] = []
+
+
+def check(description: str, test_func: Callable[[], None]) -> bool:
+    """Run one check and record the result."""
     try:
         test_func()
         passed.append(description)
-        print(f"✅ {description}")
+        print(f"[PASS] {description}")
         return True
     except Exception as e:
-        failed.append((description, str(e)))
-        print(f"❌ {description}: {e}")
+        failed.append((description, f"{type(e).__name__}: {e}"))
+        print(f"[FAIL] {description}: {type(e).__name__}: {e}")
         return False
 
 
-def main():
+def main() -> int:
+    _utf8_stdio()
     print("=" * 70)
-    print("CUSTOMER SUCCESS DIGITAL FTE - END-TO-END VERIFICATION")
+    print("CUSTOMER SUCCESS DIGITAL FTE - OFFLINE SMOKE CHECK")
     print("=" * 70)
-    print()
 
-    # 1. Configuration
-    print("📋 Configuration Layer")
+    print("\nConfiguration Layer")
     print("-" * 70)
 
-    def test_config():
+    def test_config() -> None:
         from app.core.config import get_settings
+
         settings = get_settings()
         assert settings.APP_NAME == "Customer Success Digital FTE"
-        assert hasattr(settings, 'OPENROUTER_API_KEY')
-        assert hasattr(settings, 'LLM_MODEL')
-        assert hasattr(settings, 'DATABASE_URL')
-        assert hasattr(settings, 'KAFKA_BOOTSTRAP_SERVERS')
+        assert settings.OPENROUTER_API_KEY
+        assert settings.LLM_MODEL
+        assert settings.DATABASE_URL
+        assert settings.KAFKA_BOOTSTRAP_SERVERS
+        assert "asyncpg" in str(settings.DATABASE_URL)
 
     check("Configuration loads correctly", test_config)
 
-    # 2. Database Models
-    print("\n🗄️  Database Layer")
+    print("\nDatabase Layer")
     print("-" * 70)
 
-    def test_models_import():
+    def test_models_import() -> None:
+        from sqlalchemy.orm import configure_mappers
+
         from app.models import (
-            Customer, CustomerIdentifier, Conversation, Message,
-            Ticket, KnowledgeBase, ChannelConfig, AgentMetric
+            AgentMetric,
+            ChannelConfig,
+            Conversation,
+            Customer,
+            CustomerIdentifier,
+            KnowledgeBase,
+            Message,
+            Ticket,
         )
-        assert all([Customer, CustomerIdentifier, Conversation, Message,
-                   Ticket, KnowledgeBase, ChannelConfig, AgentMetric])
 
-    check("All ORM models importable", test_models_import)
+        assert all(
+            [
+                Customer,
+                CustomerIdentifier,
+                Conversation,
+                Message,
+                Ticket,
+                KnowledgeBase,
+                ChannelConfig,
+                AgentMetric,
+            ]
+        )
+        configure_mappers()
 
-    def test_vector_type():
+    check("All 8 ORM models import and mappers configure", test_models_import)
+
+    def test_metadata_tables() -> None:
+        import app.models  # noqa: F401
+        from app.core.database import Base
+
+        assert len(Base.metadata.tables) == 8, sorted(Base.metadata.tables)
+
+    check("Shared Base registers 8 tables", test_metadata_tables)
+
+    def test_vector_type() -> None:
         from app.models.types import Vector
+
         v = Vector(1536)
         assert v.dimensions == 1536
 
     check("Vector type for pgvector", test_vector_type)
 
-    # 3. CRUD Operations
-    print("\n🔧 CRUD Layer")
+    print("\nCRUD and Event Layer")
     print("-" * 70)
 
-    def test_crud_imports():
+    def test_crud_imports() -> None:
         from app.crud import (
-            customer, customer_identifier, conversation, message,
-            ticket, agent_metric, CRUDBase
+            CRUDBase,
+            agent_metric,
+            conversation,
+            customer,
+            customer_identifier,
+            message,
+            ticket,
         )
-        assert all([customer, conversation, message, ticket, agent_metric])
+
+        assert all(
+            [customer, customer_identifier, conversation, message, ticket, agent_metric, CRUDBase]
+        )
 
     check("All CRUD operations importable", test_crud_imports)
 
-    # 4. Events (Kafka)
-    print("\n📡 Event Streaming Layer")
-    print("-" * 70)
+    def test_kafka_topics() -> None:
+        from app.events.topics import KafkaTopics
 
-    def test_kafka_topics():
-        from app.events.topics import KafkaTopics, EventTypes
         topics = KafkaTopics.get_all_topics()
         assert len(topics) == 4
-        topic_names = [t.name for t in topics]
-        expected = ['messages.inbound', 'messages.outbound', 'tickets.events', 'agent.metrics']
-        for name in expected:
-            assert name in topic_names
+        expected = [
+            "messages.inbound",
+            "messages.outbound",
+            "tickets.events",
+            "agent.metrics",
+        ]
+        assert [t.name for t in topics] == expected
 
     check("Kafka topics defined (4 topics)", test_kafka_topics)
 
-    def test_event_types():
+    def test_event_types() -> None:
         from app.events.topics import EventTypes
-        assert hasattr(EventTypes, 'MESSAGE_RECEIVED')
-        assert hasattr(EventTypes, 'TICKET_CREATED')
-        assert hasattr(EventTypes, 'AGENT_METRIC_COLLECTED')
+
+        assert hasattr(EventTypes, "MESSAGE_RECEIVED")
+        assert hasattr(EventTypes, "TICKET_CREATED")
+        assert hasattr(EventTypes, "AGENT_METRIC_COLLECTED")
 
     check("Event types defined", test_event_types)
 
-    def test_producer_import():
-        from app.events.kafka_producer import kafka_producer
-        assert kafka_producer is not None
-
-    check("Kafka producer singleton", test_producer_import)
-
-    def test_consumer_import():
+    def test_kafka_singletons() -> None:
         from app.events.kafka_consumer import kafka_consumer
+        from app.events.kafka_producer import kafka_producer
+
+        assert kafka_producer is not None
         assert kafka_consumer is not None
 
-    check("Kafka consumer singleton", test_consumer_import)
+    check("Kafka producer/consumer singletons", test_kafka_singletons)
 
-    # 5. AI Agent
-    print("\n🤖 AI Agent Layer")
+    print("\nAI Agent and Intelligence Layer")
     print("-" * 70)
 
-    def test_agent_import():
+    def test_agent_import() -> None:
         from app.agent.agent import agent
+
         assert agent is not None
-        assert hasattr(agent, 'process_message')
+        assert hasattr(agent, "process_message")
 
     check("Agent singleton importable", test_agent_import)
 
-    def test_tools_import():
+    def test_tools_import() -> None:
         from app.agent.tools import TOOLS_DEFINITION, execute_tool
+
         assert isinstance(TOOLS_DEFINITION, list)
         assert len(TOOLS_DEFINITION) == 4
-        tool_names = [t['function']['name'] for t in TOOLS_DEFINITION]
-        expected = ['search_knowledge_base', 'get_customer_context',
-                   'create_ticket', 'update_ticket']
-        for name in expected:
-            assert name in tool_names
+        names = {t["function"]["name"] for t in TOOLS_DEFINITION}
+        assert names == {
+            "search_knowledge_base",
+            "get_customer_context",
+            "create_ticket",
+            "update_ticket",
+        }
+        assert callable(execute_tool)
 
     check("All 4 agent tools registered", test_tools_import)
 
-    def test_worker_import():
-        from app.agent.worker import AgentWorker, main
-        assert AgentWorker is not None
-        assert main is not None
+    def test_worker_dispatcher() -> None:
+        from app.agent.worker import AgentWorker
+        from app.agent.worker import main as worker_main
+        from app.channels.dispatcher import MessageDispatcher
+        from app.channels.dispatcher import main as dispatcher_main
 
-    check("Agent worker importable", test_worker_import)
+        assert AgentWorker is not None and worker_main is not None
+        assert MessageDispatcher is not None and dispatcher_main is not None
 
-    # 6. Intelligence Layer
-    print("\n🧠 Intelligence Layer (RAG)")
-    print("-" * 70)
+    check("Worker and dispatcher importable", test_worker_dispatcher)
 
-    def test_embedding_service():
+    def test_intelligence() -> None:
         from app.intelligence.embeddings import embedding_service
+        from app.intelligence.kb_initializer import SAMPLE_ARTICLES
+        from app.intelligence.kb_initializer import main as kb_main
+
         assert embedding_service is not None
         assert embedding_service.dimensions == 1536
-
-    check("Embedding service singleton", test_embedding_service)
-
-    def test_kb_initializer():
-        from app.intelligence.kb_initializer import main as kb_main
+        assert len(SAMPLE_ARTICLES) == 5
         assert kb_main is not None
 
-    check("Knowledge base seeder", test_kb_initializer)
+    check("Embedding service and knowledge base seeder", test_intelligence)
 
-    # 7. Channels
-    print("\n📱 Channel Integrations")
+    print("\nChannel Integrations")
     print("-" * 70)
 
-    def test_channel_models():
+    def test_channel_models_and_security() -> None:
         from app.channels.models import (
-            InboundMessage, OutboundMessage,
-            WhatsAppWebhookPayload, GmailWebhookPayload, WebFormPayload
+            GmailWebhookPayload,
+            InboundMessage,
+            OutboundMessage,
+            WebFormPayload,
+            WhatsAppWebhookPayload,
         )
-        assert all([InboundMessage, OutboundMessage,
-                   WhatsAppWebhookPayload, GmailWebhookPayload, WebFormPayload])
+        from app.channels.security import compute_twilio_signature, verify_twilio_signature
 
-    check("All channel models importable", test_channel_models)
+        assert all(
+            [
+                InboundMessage,
+                OutboundMessage,
+                WhatsAppWebhookPayload,
+                GmailWebhookPayload,
+                WebFormPayload,
+            ]
+        )
+        sig = compute_twilio_signature("token", "https://example.test/hook", {"A": "1"})
+        assert verify_twilio_signature("token", "https://example.test/hook", {"A": "1"}, sig)
 
-    def test_normalizer():
-        from app.channels.normalizer import normalizer
-        assert normalizer is not None
+    check("Channel models and Twilio signature helper", test_channel_models_and_security)
 
-    check("Channel normalizer singleton", test_normalizer)
-
-    def test_channel_senders():
-        from app.channels.whatsapp_sender import WhatsAppSender
-        from app.channels.gmail_sender import GmailSender
-        from app.channels.web_sender import WebSender
-        assert all([WhatsAppSender, GmailSender, WebSender])
-
-    check("All channel senders importable", test_channel_senders)
-
-    def test_dispatcher():
+    def test_channel_services() -> None:
         from app.channels.dispatcher import MessageDispatcher
-        assert MessageDispatcher is not None
+        from app.channels.gmail_sender import GmailSender
+        from app.channels.normalizer import normalizer
+        from app.channels.web_sender import WebSender
+        from app.channels.whatsapp_sender import WhatsAppSender
 
-    check("Outbound dispatcher", test_dispatcher)
+        assert normalizer is not None
+        assert all([WhatsAppSender, GmailSender, WebSender, MessageDispatcher])
 
-    def test_channel_routes():
-        from app.api.v1.endpoints.channels import router
-        assert router is not None
+    check("Normalizer, senders, and dispatcher importable", test_channel_services)
 
-    check("Channel endpoints router", test_channel_routes)
-
-    # 8. FastAPI App
-    print("\n🌐 FastAPI Application")
+    print("\nFastAPI Application")
     print("-" * 70)
 
-    def test_main_app():
-        from main import app
-        assert app is not None
+    def test_main_app_routes() -> None:
         from fastapi import FastAPI
-        assert isinstance(app, FastAPI)
 
-    check("FastAPI app instantiable", test_main_app)
-
-    def test_health_endpoint():
         from main import app
-        from fastapi.testclient import TestClient
-        client = TestClient(app)
-        response = client.get("/api/v1/health")
-        # May fail if DB not running, but endpoint should exist
-        assert response.status_code in [200, 503]
 
-    check("Health endpoint reachable", test_health_endpoint)
+        assert isinstance(app, FastAPI)
+        paths = {getattr(route, "path", "") for route in app.routes}
+        required = {
+            "/api/v1/health",
+            "/api/v1/ready",
+            "/api/v1/channels/support",
+            "/api/v1/channels/support/form",
+            "/api/v1/channels/webhooks/whatsapp",
+            "/api/v1/channels/webhooks/gmail/fetch",
+            "/api/v1/conversations/{conversation_id}/messages",
+        }
+        missing = required - paths
+        assert not missing, f"Missing routes: {sorted(missing)}"
+        assert "/api/v1/channels/web/support" not in paths
 
-    # Summary
+    check("FastAPI app exposes all documented routes", test_main_app_routes)
+
     print("\n" + "=" * 70)
-    print("VERIFICATION SUMMARY")
+    print("SUMMARY")
     print("=" * 70)
-    print(f"✅ Passed: {len(passed)}")
-    print(f"❌ Failed: {len(failed)}")
-    print(f"⏭️  Skipped: {len(skipped)}")
-    print()
+    print(f"Passed: {len(passed)}")
+    print(f"Failed: {len(failed)}")
 
     if failed:
-        print("FAILED TESTS:")
+        print("\nFAILED CHECKS:")
         for desc, error in failed:
             print(f"  - {desc}: {error}")
-        print()
-        print("⚠️  Some components failed verification.")
-        print("Review errors above and fix before deployment.")
         return 1
-    else:
-        print("🎉 ALL TESTS PASSED!")
-        print()
-        print("System is production-ready:")
-        print("  • All 30+ Python modules import without errors")
-        print("  • Configuration validated")
-        print("  • Database models defined correctly")
-        print("  • Kafka topics configured")
-        print("  • AI agent with 4 tools")
-        print("  • RAG with pgvector support")
-        print("  • Channel integrations (Web, Gmail, WhatsApp)")
-        print("  • FastAPI endpoints ready")
-        print()
-        print("Next steps:")
-        print("  1. docker-compose up -d (PostgreSQL + Kafka)")
-        print("  2. psql $DATABASE_URL -f schema.sql")
-        print("  3. python -m app.intelligence.kb_initializer")
-        print("  4. uvicorn main:app --reload  &")
-        print("  5. python -m app.agent.worker &")
-        print("  6. python -m app.channels.dispatcher &")
-        print("  7. Test: curl -X POST http://localhost:8000/api/v1/channels/web/support ...")
-        print()
-        return 0
+
+    print("\nOffline import/config smoke check passed.")
+    print("Next steps:")
+    print("  1. cp .env.example .env and set real credentials locally (never commit .env)")
+    print("  2. docker compose up --build")
+    print("  3. pytest -q  (and `python scripts/ci_hygiene.py`)")
+    return 0
 
 
 if __name__ == "__main__":

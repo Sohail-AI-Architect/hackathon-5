@@ -4,15 +4,17 @@ Agent Metric Model
 Performance metrics for AI agents.
 """
 
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import (
-    String, UUID, Integer, CheckConstraint, Index, ForeignKey, Float, desc
-)
 import uuid
-from decimal import Decimal
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import UUID, CheckConstraint, Float, ForeignKey, Index, Integer, String, desc
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.conversation import Conversation
+    from app.models.message import Message
 
 
 class AgentMetric(Base, TimestampMixin):
@@ -29,10 +31,12 @@ class AgentMetric(Base, TimestampMixin):
     # Foreign keys
     message_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("messages.id", ondelete="SET NULL"),
         nullable=True
     )
     conversation_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
         nullable=False
     )
 
@@ -51,7 +55,7 @@ class AgentMetric(Base, TimestampMixin):
         nullable=True
     )
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False)
-    confidence_score: Mapped[Optional[Decimal]] = mapped_column(
+    confidence_score: Mapped[Optional[float]] = mapped_column(
         Float,
         nullable=True
     )

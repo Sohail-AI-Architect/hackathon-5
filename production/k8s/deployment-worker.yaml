@@ -14,49 +14,69 @@ spec:
         app: customer-success-worker
     spec:
       containers:
-      - name: worker
-        image: customer-success-fte-worker:latest
-        imagePullPolicy: IfNotPresent
-        env:
-        - name: APP_ENV
-          valueFrom:
-            configMapKeyRef:
-              name: customer-success-config
-              key: APP_ENV
-        - name: LOG_LEVEL
-          valueFrom:
-            configMapKeyRef:
-              name: customer-success-config
-              key: LOG_LEVEL
-        - name: DATABASE_URL
-          valueFrom:
-            secretKeyRef:
-              name: customer-success-secrets
-              key: DATABASE_URL
-        - name: OPENROUTER_API_KEY
-          valueFrom:
-            secretKeyRef:
-              name: customer-success-secrets
-              key: OPENROUTER_API_KEY
-        - name: OPENROUTER_BASE_URL
-          valueFrom:
-            configMapKeyRef:
-              name: customer-success-config
-              key: OPENROUTER_BASE_URL
-        - name: KAFKA_BOOTSTRAP_SERVERS
-          valueFrom:
-            configMapKeyRef:
-              name: customer-success-config
-              key: KAFKA_BOOTSTRAP_SERVERS
-        - name: KAFKA_GROUP_ID
-          valueFrom:
-            configMapKeyRef:
-              name: customer-success-config
-              key: KAFKA_GROUP_ID
-        resources:
-          requests:
-            memory: "512Mi"
-            cpu: "500m"
-          limits:
-            memory: "1Gi"
-            cpu: "1000m"
+        - name: worker
+          image: customer-success-fte-worker:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: APP_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: APP_ENV
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: LOG_LEVEL
+            - name: LLM_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: LLM_MODEL
+            - name: EMBEDDING_MODEL
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: EMBEDDING_MODEL
+            - name: OPENROUTER_BASE_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: OPENROUTER_BASE_URL
+            - name: OPENROUTER_HTTP_REFERER
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: OPENROUTER_HTTP_REFERER
+            - name: OPENROUTER_X_TITLE
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: OPENROUTER_X_TITLE
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
+            - name: KAFKA_GROUP_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: KAFKA_GROUP_ID
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: customer-success-secrets
+                  key: DATABASE_URL
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: customer-success-secrets
+                  key: OPENROUTER_API_KEY
+          resources:
+            requests:
+              memory: "512Mi"
+              cpu: "500m"
+            limits:
+              memory: "1Gi"
+              cpu: "1000m"

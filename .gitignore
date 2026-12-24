@@ -4,9 +4,6 @@ __pycache__/
 *$py.class
 *.so
 .Python
-env/
-venv/
-ENV/
 build/
 develop-eggs/
 dist/
@@ -24,44 +21,64 @@ wheels/
 *.egg
 MANIFEST
 
-# Virtual Environment
+# Virtual environments
+.venv/
 venv/
 ENV/
 env/
 
-# IDE
+# Environment files (keep the template only)
+.env
+.env.*
+!.env.example
+.env.local
+
+# Local tool configuration
+.claude/settings.local.json
+.claude/
+
+# IDE / OS
 .vscode/
 .idea/
 *.swp
 *.swo
+.DS_Store
+Thumbs.db
 
-# Environment variables
-.env
-.env.local
-.env.*.local
-
-# Database
+# Databases
 *.db
 *.sqlite
+*.sqlite3
 
 # Logs
 logs/
 *.log
 celerybeat-schedule
 
-# OS
-.DS_Store
-Thumbs.db
-
-# Testing
+# Tests, coverage, caches
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
 .coverage
+.coverage.*
 htmlcov/
 .tox/
 .hypothesis/
+coverage.xml
 
-# Docker
-docker-compose.override.yml
+# OAuth / credential artifacts
+gmail_credentials.json
+gmail_token.json
+gmail_token.pickle
+*.pickle
+*.pem
+*.key
+*credentials.json
+*client_secrets*.json
 
-# Kubernetes secrets
+# Local Kubernetes secrets
 k8s/secrets/
+production/k8s/secrets.yaml
+
+# Docker overrides
+docker-compose.override.yml

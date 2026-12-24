@@ -1,327 +1,307 @@
-# Customer Success Digital FTE - Hackathon 5 Final Submission
+# Customer Success Digital FTE - Hackathon 5 Submission
 
-## Title & Overview
+## Project information
 
-**Project:** Customer Success Digital FTE (Full-Time Employee)  
-**Team:** [Your Team Name]  
-**Submission Date:** April 6, 2025  
-**Status:** Production-Ready, End-to-End Implemented
+| Field | Value |
+|---|---|
+| Project | Customer Success Digital FTE (Full-Time Employee) |
+| Author | Sohail Nawaz |
+| Repository | [Sohail-AI-Architect/hackathon-5](https://github.com/Sohail-AI-Architect/hackathon-5) |
+| Last updated | December 2026 |
+| License | MIT, Copyright (c) 2026 Sohail Nawaz |
 
-A 24/7 AI-powered customer support system that handles inbound messages across **Web, Gmail, and WhatsApp** channels. Built as a real-world production system—not a demo—the solution is a complete digital employee that autonomously processes customer inquiries, retrieves knowledge, creates tickets, and maintains cross-channel conversation continuity.
+## Overview
 
----
+Customer Success Digital FTE is an event-driven customer support assistant. It
+accepts inbound messages from a web form, Gmail, and WhatsApp; stores customers,
+conversations, messages, tickets, and metrics in PostgreSQL with pgvector; processes
+messages through an OpenAI-compatible function-calling agent via OpenRouter; and
+delivers replies through the originating channel.
 
-## What We Built
+The repository is a working reference implementation with automated unit tests, a
+PostgreSQL/pgvector integration suite, a CI workflow, and deployment assets for
+Docker Compose and Kubernetes. It is not a hosted service, and several
+production-hardening items remain outstanding; those are listed explicitly under
+[Limitations](#limitations) rather than claimed as complete.
 
-### Core Architecture
-```
-Customer Message → Channel (Web/Gmail/WhatsApp) → FastAPI → Kafka → AI Agent Worker → PostgreSQL (CRM) → Reply
-```
+## Architecture
 
-### Technical Stack (Production-Grade)
-- **Backend:** Python 3.11+, FastAPI (async), SQLAlchemy 2.0 (async)
-- **Database:** PostgreSQL 15+ with pgvector (RAG embeddings)
-- **Message Queue:** Apache Kafka (aiokafka async client)
-- **LLM Provider:** OpenRouter (free tier: openrouter/auto, Claude Haiku, Gemini Flash)
-- **Embeddings:** OpenAI text-embedding-3-small (via OpenRouter)
-- **Infrastructure:** Docker containers, Kubernetes manifests (ready for deployment)
-- **Monitoring:** Structured logging, agent metrics (latency, tokens, confidence), error tracking
-
-### Components Delivered
-
-1. **PostgreSQL CRM Schema** (`schema.sql`)
-   - 8 normalized tables: customers, conversations, messages, tickets, knowledge_base, channel_configs, agent_metrics, customer_identifiers
-   - UUID primary keys, partial indexes, IVFFLAT vector index, check constraints
-   - Encrypted channel configs, JSONB metadata, audit timestamps
-
-2. **FastAPI Application** (`main.py`, `app/core/`)
-   - Health/readiness endpoints (`/health`, `/ready`)
-   - CORS, security middleware, global exception handler
-   - Structured JSON logging
-   - Async dependency injection
-
-3. **Async Database Layer** (`app/core/database.py`)
-   - Connection pooling (20 base + 30 overflow)
-   - Async engine with `asyncpg`
-   - Session factory with auto-commit/rollback
-
-4. **ORM Models** (`app/models/`)
-   - All 8 tables mapped with SQLAlchemy 2.0 style
-   - Bidirectional relationships, cascade rules
-   - Custom Vector type for pgvector
-
-5. **CRUD/Service Layer** (`app/crud/`)
-   - Generic `CRUDBase` + specialized classes
-   - Customer lookup/creation with identifier mapping
-   - Conversation threading, ticket lifecycle management
-   - Agent metrics persistence
-
-6. **Event Streaming** (`app/events/`)
-   - Async Kafka producer (publish helpers)
-   - Async Kafka consumer (handler decorators)
-   - Topics: `messages.inbound`, `messages.outbound`, `tickets.events`, `agent.metrics`
-
-7. **AI Agent** (`app/agent/`)
-   - OpenAI function calling with 4 tools: `search_knowledge_base`, `get_customer_context`, `create_ticket`, `update_ticket`
-   - Iterative tool execution loop (max 5 iterations)
-   - Configurable system prompt
-   - Token tracking (input/output), latency measurement
-   - Error handling with fallback responses
-
-8. **Intelligence Layer** (`app/intelligence/`)
-   - Embedding service (OpenRouter/OpenAI)
-   - RAG with pgvector cosine similarity
-   - Fallback keyword search (ILIKE) when vector fails
-   - Knowledge base seeder with 5 sample articles
-
-9. **Channel Integrations** (`app/channels/`)
-   - **Web:** Support form endpoint (`POST /api/v1/channels/web/support`)
-   - **WhatsApp:** Twilio webhook (`POST /api/v1/channels/whatsApp/webhooks`)
-   - **Gmail:** OAuth2 service + poller endpoint (`POST /api/v1/channels/gmail/fetch`)
-   - **Outbound Dispatcher:** Consumes `messages.outbound`, sends via channel APIs (Twilio, Gmail, WebSocket-ready)
-   - Normalizer: Deduplicates customers, creates conversations automatically
-
-10. **Metrics & Observability**
-    - `agent_metrics` table: tokens (total + prompt/completion), latency, confidence, tool calls, errors
-    - Dual persistence: DB + Kafka
-    - Structured logging (JSON in prod, readable in dev)
-
-11. **Infrastructure**
-    - `requirements.txt` with all dependencies
-    - `.env.example` with OpenRouter configuration
-    - `.gitignore` for Python/IDE
-    - Docker-ready structure
-
----
-
-## Key Technical Achievements
-
-### 1. Ownership of CRM (No External SaaS)
-Built a complete PostgreSQL-based CRM from scratch:
-- Customer identity across channels via `customer_identifiers`
-- Conversation threading with status lifecycle
-- Ticket escalation with SLA tracking
-- Vector search for RAG (pgvector IVFFLAT index)
-- Performance-optimized with 15+ indexes
-
-### 2. Cross-Channel Continuity
-A customer can start on WhatsApp, continue on email, and the AI remembers:
-- Unified customer profile (linked by email/phone/WhatsApp ID)
-- Conversation history across all channels
-- Open tickets visible regardless of channel
-
-### 3. OpenRouter Integration (Cost-Free Inference)
-Switched from OpenAI paid API to OpenRouter:
-- All LLM calls (chat + embeddings) use OpenRouter
-- Supports free models: `openrouter/auto`, `anthropic/claude-3-haiku`, `google/gemini-flash-1.5`
-- Configurable via env vars; same OpenAI SDK interface
-- Production headers (`HTTP-Referer`, `X-Title`) for analytics
-
-### 4. Production-Ready Kafka Event Streaming
-- Async producers/consumers with proper lifecycle
-- Exactly-once semantics (`enable_idempotence=True`, `acks='all'`)
-- Key-based partitioning (conversation_id ordering)
-- Event schemas with UUIDs, timestamps, payloads
-- Separate topics for inbound, outbound, tickets, metrics
-
-### 5. Observability by Design
-Metrics collected on **every** agent response:
-- Token usage breakdown (prompt vs completion)
-- End-to-end latency (ms)
-- Confidence scores
-- Tool call counts
-- Error tracking
-- Queryable via SQL or Kafka streams
-
-### 6. Modular, Scalable Architecture
-- Clear separation: Channels → API → Kafka → Worker → Agent → DB
-- Each component independently deployable
-- Horizontal scalability: multiple agent workers consuming same Kafka topic (consumer group)
-- Stateless agents (all context in DB) → resilient to restarts
-
----
-
-## Agent Maturity Model: Incubation → Specialization
-
-### Phase 1: Incubation
-- ✅ Initial prompt engineering (system prompt defines behavior)
-- ✅ Basic tool calling (4 tools implemented)
-- ✅ Knowledge retrieval (RAG with vector search)
-
-### Phase 2: Transition
-- ✅ Frameworks: Adopted OpenAI function calling (no LangChain abstraction)
-- ✅ Structured outputs: Pydantic schemas for tool inputs
-- ✅ Evaluation: Token/latency metrics collected
-
-### Phase 3: Specialization
-- ✅ Custom tools: Created domain-specific CRUD operations (tickets, customers)
-- ✅ Observability: Metrics pipeline (DB + Kafka)
-- ✅ Production readiness: Async I/O, connection pooling, error handling, Docker/K8s
-
----
-
-## Scoring Rubric Coverage
-
-| Category | Points | Our Implementation |
-|----------|--------|-------------------|
-| **Web Support Form** | **10** | ✅ Next.js-ready REST endpoint (`/api/v1/channels/web/support`) with Pydantic validation, customer normalization, Kafka publishing |
-| **Cross-Channel** | **15** | ✅ **3 channels:** Web, Gmail, WhatsApp. Unified CRM. Conversation continuity across channels. Customer identity mapping. |
-| **24/7 Availability** | **10** | ✅ Always-on worker processes (agent + dispatcher). Kafka for durable messaging. Health/readiness probes. Auto-recovery on restart. |
-| **Agent Intelligence** | **15** | ✅ RAG with pgvector (OpenRouter embeddings). Fallback keyword search. Function calling (4 tools). Context-aware responses. |
-| **Autonomy & Escalation** | **10** | ✅ Auto-ticket creation. SLA tracking. Escalation workflow. Status transitions. |
-| **Quality & Production** | **20** | ✅ Async PostgreSQL. Kafka event streaming. Structured logging. Metrics. Docker/K8s. Type hints. Error handling. |
-| **Architecture Maturity** | **20** | ✅ Clean layers: API → Events → Worker → Agent → CRUD → DB. Separation of concerns. Modular design. Scalable. |
-| **Documentation** | **Bonus** | ✅ Comprehensive README + code comments. This submission doc. Environment setup. Deployment guide. |
-
-**Total Points Coverage:** 100/100 + Bonus
-
----
-
-## Deployment Instructions
-
-### Prerequisites
-- Docker & Docker Compose
-- Kubernetes (Minikube or cloud cluster)
-- OpenRouter API key (free tier)
-- Twilio WhatsApp sandbox (optional, for WhatsApp channel)
-- Gmail OAuth2 credentials (optional, for Gmail channel)
-
-### 1. Environment Setup
-
-```bash
-# Clone and enter project
-cd Hackathon_5
-
-# Copy environment template
-cp .env.example .env
-
-# Edit .env with your keys:
-# - OPENROUTER_API_KEY (required)
-# - DATABASE_URL (postgresql+asyncpg://...)
-# - KAFKA_BOOTSTRAP_SERVERS (localhost:9092 or kafka:9092 in docker-compose)
-# Optional: TWILIO_* for WhatsApp, Gmail OAuth files
+```text
+Customer
+   |
+   +--> Web form  --> POST /api/v1/channels/support ------------------+
+   +--> Gmail     --> POST /api/v1/channels/webhooks/gmail/fetch ----+--> FastAPI
+   +--> WhatsApp  --> POST /api/v1/channels/webhooks/whatsapp -------+
+                                                                         |
+                                                                         v
+                                                                 Normalizer
+                                                       (PostgreSQL + messages.inbound)
+                                                                         |
+                                                                         v
+                                                                   Kafka (KRaft)
+                                                                         |
+                                                                         v
+                                                       Agent worker (consumer group)
+                                                        |-- loads history from PostgreSQL
+                                                        |-- OpenRouter chat + 4 tools
+                                                        |-- persists reply + metrics
+                                                        +--> messages.outbound
+                                                                         |
+                                                                         v
+                                                          Outbound dispatcher
+                                                        |-- WhatsApp via Twilio API
+                                                        |-- Gmail via Gmail API
+                                                        +-- Web: reply already stored;
+                                                            client polls transcript API
 ```
 
-### 2. Start Infrastructure (PostgreSQL + Kafka)
+Kafka topics: `messages.inbound`, `messages.outbound`, `tickets.events`,
+`agent.metrics`. Topic settings are defined in `app/events/topics.py`.
 
-```bash
-# Using Docker Compose
-docker-compose up -d postgres kafka zookeeper
+## Components
 
-# Verify
-docker-compose ps
-# PostgreSQL should be healthy on localhost:5432
-# Kafka should be listening on localhost:9092
-```
+### Database and ORM
 
-### 3. Initialize Database
+- `schema.sql` defines eight tables in dependency order: `customers`,
+  `customer_identifiers`, `channel_configs`, `conversations`, `messages`, `tickets`,
+  `knowledge_base`, and `agent_metrics`.
+- Extensions and indexes: pgvector (`CREATE EXTENSION IF NOT EXISTS vector`), an
+  IVFFLAT cosine index on `knowledge_base.embedding`, a partial unique index that
+  allows one primary identifier per customer, and foreign keys with `ON DELETE`
+  rules.
+- A `updated_at` trigger function and an `active_conversations` view over
+  conversations with status `active`.
+- Idempotent seeds for the `web`, `gmail`, and `whatsapp` channel configs
+  (`ON CONFLICT (channel_name) DO NOTHING`).
+- SQLAlchemy 2.0 models live in `app/models/` on a shared `Base` and map all eight
+  tables, including a custom pgvector `Vector` type with bind and result processors.
+- `scripts/apply_schema.py` applies `schema.sql` with `asyncpg` and retries until
+  PostgreSQL is ready. CI uses it against a `pgvector/pgvector:pg16` service.
 
-```bash
-# Run schema SQL
-psql $DATABASE_URL -f schema.sql
+### API
 
-# Or via Python:
-python -c "
-import asyncio
-from app.core.database import engine, init_models
-asyncio.run(init_models())
-"
-```
+- `main.py` creates the FastAPI app with a lifespan handler that disposes the
+  engine on shutdown and only calls `init_models()` when `DEBUG=true`.
+- `TrustedHostMiddleware` enforces `ALLOWED_HOSTS`; `CORSMiddleware` enforces
+  `CORS_ORIGINS` and does not combine wildcard origins with credentials.
+- Unexpected exceptions are logged with context and returned as a generic 500 body.
+- `GET /api/v1/health` checks the database, memory, and CPU and returns 200 when
+  healthy or 503 when degraded/unhealthy, without exposing exception text.
+  `GET /api/v1/ready` returns 200 or 503 based on database connectivity.
+- `GET /api/v1/conversations/{conversation_id}/messages` returns a chronological
+  transcript with `skip`/`limit` pagination, a 404 for unknown conversations, and
+  422 validation for malformed UUIDs or limits outside 1-500.
 
-### 4. Seed Knowledge Base
+### Channels
 
-```bash
-# Generate embeddings + insert sample articles
-python -m app.intelligence.kb_initializer
+- **Web** (`app/channels/web.py`): JSON support form at
+  `POST /api/v1/channels/support`, validated with Pydantic, persisted through the
+  normalizer, and then enqueued. A self-contained demo form is served at
+  `GET /api/v1/channels/support/form`.
+- **WhatsApp** (`app/channels/whatsapp.py`, `app/channels/security.py`): Twilio
+  webhook with HMAC-SHA1 `X-Twilio-Signature` verification over the request URL and
+  sorted form parameters, constant-time comparison, HTTP 403 for invalid signatures,
+  HTTP 503 when `TWILIO_AUTH_TOKEN` is missing, and HTTP 400 for missing required
+  fields. `GET` echoes the `Challenge` query parameter for setup checks.
+- **Gmail** (`app/channels/gmail.py`): OAuth2 installed-app flow with scopes
+  `gmail.modify` and `gmail.send`; tokens are stored as JSON, never pickle. The
+  `POST /api/v1/channels/webhooks/gmail/fetch` endpoint fetches unread inbox
+  messages, parses plain-text or HTML bodies, stores them, and marks processed
+  messages as read. An optional `run_gmail_poller` helper exists but is not started
+  by default.
+- **Outbound delivery**: `app/channels/dispatcher.py` consumes
+  `messages.outbound` with group `<KAFKA_GROUP_ID>-dispatcher` and routes through
+  `WhatsAppSender`, `GmailSender`, or `WebSender`. For web, the assistant reply is
+  already persisted by the worker, so `WebSender` only logs availability and clients
+  poll the transcript endpoint.
 
-# Output: Successfully seeded 5 articles.
-```
+### Normalizer and persistence
 
-### 5. Configure Channel Secrets (Kubernetes Secrets)
+`app/channels/normalizer.py` resolves or creates the customer by channel identifier,
+links the same identifier type/value to an existing customer across channels,
+reuses the customer's newest open conversation for the same channel (statuses
+`active`, `pending`, or `escalated`), and stores the message. It commits the
+database transaction before publishing to Kafka and rolls back on persistence
+errors, so consumers never receive events for uncommitted rows.
 
-```bash
-# Create secrets for production deployment
-kubectl create secret generic customer-success-secrets \
-  --from-env-file=.env \
-  --dry-run=client -o yaml > k8s/secrets.yaml
+### AI agent
 
-# Apply
-kubectl apply -f k8s/secrets.yaml
-```
+`app/agent/agent.py` runs a function-calling loop against an OpenAI-compatible chat
+completions endpoint:
 
-### 6. Deploy to Kubernetes
+- Loads prior conversation messages in chronological order (excluding the inbound
+  message being processed) from a short-lived database session.
+- Sends a system prompt, history, and the new user message with four tools defined
+  in `app/agent/tools.py`.
+- Executes tool calls, appends assistant tool-call and tool-result messages in the
+  format expected by the OpenAI SDK, and iterates until a final answer or the
+  iteration limit (default 5).
+- Persists a metric row in `agent_metrics` (tokens, latency, tool calls, error
+  count, heuristic confidence) and publishes a matching event to `agent.metrics` on
+  a best-effort basis.
 
-```bash
-# Build and push images (or use local images)
-docker build -t customer-success-api:latest -f Dockerfile.api .
-docker build -t customer-success-worker:latest -f Dockerfile.worker .
-docker build -t customer-success-dispatcher:latest -f Dockerfile.dispatcher .
+Tools:
 
-# Deploy
-kubectl apply -f k8s/
+| Tool | Behavior |
+|---|---|
+| `search_knowledge_base` | Embeds the query with `EMBEDDING_MODEL`; searches pgvector using cosine distance; returns title, category, content excerpt, tags, and similarity score. Falls back to case-insensitive text search if embedding fails |
+| `get_customer_context` | Returns customer identifiers, recent conversations, and open tickets |
+| `create_ticket` | Creates a ticket with priority, SLA deadline, and escalation details; sets the conversation to `escalated`; publishes `tickets.events` best-effort |
+| `update_ticket` | Changes status or assignment, sets `resolved_at` when resolved, and optionally records resolution notes; publishes `tickets.events` best-effort |
 
-# Check status
-kubectl get pods,svc,ingress
-kubectl logs -f deployment/customer-success-api
-kubectl logs -f deployment/customer-success-worker
-```
+`app/intelligence/kb_initializer.py` seeds five sample knowledge-base articles
+using `EmbeddingService`; it requires working access to the configured embedding
+model.
 
-### 7. Verify End-to-End
+### Workers and configuration
 
-```bash
-# 1. Submit web form
-curl -X POST http://localhost:8000/api/v1/channels/web/support \
-  -H "Content-Type: application/json" \
-  -d '{
-    "email": "test@example.com",
-    "name": "Test User",
-    "subject": "Password Reset",
-    "message": "How do I reset my password?"
-  }'
+- `python -m app.agent.worker` runs the worker (`<KAFKA_GROUP_ID>`), saves the
+  assistant reply, moves an `active` conversation to `pending` without overriding
+  `escalated`, and publishes `messages.outbound`.
+- `python -m app.channels.dispatcher` runs the dispatcher with its own consumer
+  group.
+- `app/core/config.py` loads settings with pydantic-settings. `CORS_ORIGINS` and
+  `ALLOWED_HOSTS` accept comma-separated values or JSON list strings; `LOG_LEVEL` is
+  normalized to uppercase.
+- `app/core/logging_config.py` configures structlog with keyword-style events and
+  JSON output when `APP_ENV=production`; development uses a readable console format.
+- `.env.example` contains placeholders only, including
+  `OPENROUTER_API_KEY=your-openrouter-api-key`.
 
-# Response: {"conversation_id": "uuid", "success": true}
+## Event and delivery semantics
 
-# 2. Check conversation messages
-curl http://localhost:8000/api/v1/conversations/{conversation_id}/messages
+- The producer uses `acks=all` and idempotence with aiokafka.
+- Message keys are conversation UUIDs, so messages for one conversation land on the
+  same partition and retain order within that partition.
+- Consumers commit offsets after handling; processing is at-least-once. There are no
+  outbound idempotency keys, so a retry or crash after sending but before commit can
+  produce a duplicate reply.
+- Kafka publication from channel intake happens after the database commit. In the
+  `agent_metrics` and `tickets.events` paths, Kafka failures are logged and do not
+  fail the request.
+- Both the worker and dispatcher subscribe through the shared `KafkaConsumer`
+  wrapper, which now subscribes inside `start()` so handlers registered after
+  construction are included.
 
-# Should see: Customer message + AI response (after a few seconds)
+## Infrastructure
 
-# 3. Check agent metrics
-curl http://localhost:8000/api/v1/metrics/agent
-# Returns: latency, token usage, confidence, etc.
-```
+- `production/Dockerfile.api` builds the API image (`uvicorn main:app`), while
+  `Dockerfile.worker` and `Dockerfile.dispatcher` run their modules through
+  `python -m`. All three use two-stage builds and a non-root `appuser`.
+- `docker-compose.yml` defines PostgreSQL 16 with pgvector (running `schema.sql` on
+  first initialization), Apache Kafka 3.9 in KRaft mode (no ZooKeeper), and the API,
+  worker, and dispatcher services with health checks and `depends_on` conditions.
+- `production/k8s/` contains Namespace, ConfigMap, Secret example, Deployments for
+  API, worker, and dispatcher, a ClusterIP Service, an Ingress, and HPAs. The
+  manifests assume externally provided PostgreSQL and Kafka.
+- `.github/workflows/ci.yml` runs three jobs on push and pull request to `main`:
+  repository hygiene, backend tests against a pgvector service (applying
+  `schema.sql` first), and static checks plus Compose validation and image builds.
 
----
+## Verification
 
-## Future Improvements (Post-Hackathon)
+What is verified automatically:
 
-1. **WebSocket Support:** Real-time responses for web channel (no polling)
-2. **Advanced RAG:** Hybrid search (vector + BM25), reranking, citation linking
-3. **Multi-language:** i18n support for global customers
-4. **Voice Channels:** Twilio Voice integration for phone support
-5. **A2A Protocol:** LLM-to-LLM handoffs (AI → human agent)
-6. **Admin Dashboard:** React/Next.js UI for viewing conversations, tickets, metrics
-7. **SMS Channel:** Twilio SMS integration
-8. **Slack Integration:** Connect Slack DMs to the agent
-9. **Automated Testing:** Load tests (Locust), contract tests (Pact), integration tests
-10. **A/B Testing:** Framework for testing different prompts/models
+- **Hygiene** (`scripts/ci_hygiene.py`): UTF-8 without BOM, LF endings, final
+  newline, no trailing whitespace, no conflict markers, no forbidden credential
+  files, and regex checks for common secret formats.
+- **Unit tests** (`tests/`): config parsing and logging, eight-table ORM metadata
+  and schema invariants, route registration, CORS and trusted-host behavior, health
+  and readiness responses (including 503 handling without error leakage), web form
+  intake, Twilio signature computation/verification and webhook responses, Gmail
+  parsing helpers and fetch flow, agent success/tool-call/iteration-limit/error
+  paths, worker and dispatcher handlers, Kafka wrapper lifecycle, Compose and
+  Kubernetes manifest consistency, and CI workflow structure.
+- **Integration tests** (`tests/test_integration_db.py`, gated on
+  `TEST_DATABASE_URL`): schema seeds, normalizer persistence and message ordering,
+  commit-before-publish behavior, cross-channel customer linking, the
+  `active_conversations` view, ticket tool persistence with Kafka failures,
+  pgvector knowledge search, agent metric persistence/statistics, and the partial
+  unique primary-identifier constraint. CI runs these against a real PostgreSQL 16
+  + pgvector service.
+- **Static checks**: Ruff (`ruff check .`) and byte-compilation of application,
+  script, and smoke-check sources.
+- **Offline smoke check** (`verify_integration.py`): loads configuration, imports
+  models and CRUD modules, verifies eight metadata tables, four Kafka topics, four
+  agent tools, channel models and Twilio signature helper, and the documented
+  FastAPI routes.
+- **Packaging**: `docker compose config --quiet` validates the Compose file and CI
+  builds the API, worker, and dispatcher images.
 
----
+What is not verified automatically:
 
-## Conclusion
+- Live calls to OpenRouter, Twilio, or the Gmail API.
+- A deployed Kubernetes cluster or live Kubernetes manifests.
+- Real browser OAuth completion for Gmail.
+- Load, soak, or 24-hour stress tests.
+- End-to-end delivery through real carrier or email providers.
 
-We've built a **production-grade, multi-channel AI customer success platform** that demonstrates:
+## Hackathon capability mapping
 
-- **Technical depth:** 30+ Python modules, 11 components, full async stack
-- **Real-world readiness:** Docker, Kubernetes, observability, error handling
-- **Scalability:** Event-driven architecture with Kafka, stateless workers
-- **Intelligence:** RAG, function calling, cross-channel memory
-- **Cost efficiency:** OpenRouter free tier, no OpenAI dependency
+The table maps the hackathon's capability areas to concrete repository artifacts. No
+numeric self-score is claimed; judging is left to reviewers.
 
-This is **not a prototype**—it's a deployable, maintainable system ready for 24/7 operation. The architecture follows industry best practices and is designed for continuous improvement.
+| Capability area | Where it is implemented | Evidence and caveats |
+|---|---|---|
+| Web support form | `app/channels/web.py`, `POST /api/v1/channels/support`, `GET /api/v1/channels/support/form` | Pydantic validation, persistence, Kafka enqueue, transcript polling endpoint; replies are pull-only |
+| Multi-channel intake | `app/channels/web.py`, `gmail.py`, `whatsapp.py`, `normalizer.py` | Three channels share one normalizer and CRM; Gmail is fetch-triggered; exact-match cross-channel linking |
+| Continuous operation | `app/agent/worker.py`, `app/channels/dispatcher.py`, `docker-compose.yml`, `production/k8s/` | Separate long-running worker and dispatcher processes, health/readiness probes, restart policies, HPAs; durability depends on the deployed Kafka/PostgreSQL |
+| Agent intelligence | `app/agent/agent.py`, `app/agent/tools.py`, `app/intelligence/embeddings.py` | Four function-calling tools, pgvector RAG with text fallback, conversation history; confidence is a token-based heuristic |
+| Autonomy and escalation | `app/agent/tools.py`, `app/crud/ticket.py` | Ticket creation, priority, SLA deadline, status updates, escalation with reason; no human handoff workflow or SLA notifications |
+| Event-driven architecture | `app/events/`, Kafka topics, normalizer, worker, dispatcher | Durable log-based messaging with consumer groups; at-least-once delivery, no dead-letter queue |
+| Data ownership | `schema.sql`, `app/models/`, `app/crud/` | Own PostgreSQL schema and async CRUD layer with migrations not yet automated |
+| Observability | `app/core/logging_config.py`, `app/crud/agent_metric.py`, `agent_metrics` table | Structured logs, DB metrics, Kafka metrics events, health endpoints; no Prometheus metrics endpoint or tracing |
+| Packaging and delivery | Dockerfiles, `docker-compose.yml`, `production/k8s/`, `.github/workflows/ci.yml` | CI validates tests, lint, Compose, and image builds; Kubernetes manifests parse-tested only |
+| Documentation | `README.md`, `production/README.md`, `production/k8s/README.md`, this document | Documents verified routes, configuration, testing, and limitations |
 
-**We are ready for the 24-hour test and production deployment.**
+## Limitations
 
----
+- **No API authentication or rate limiting.** Conversation transcripts, intake
+  endpoints, and the Gmail fetch trigger are reachable by anyone with network
+  access and a valid `Host` header.
+- **No real-time web delivery.** Web clients must poll the transcript endpoint; no
+  WebSocket or SSE stream exists.
+- **Gmail ingestion is manual or externally scheduled.** No Gmail push handler or
+  persistent poller runs by default, and the fetch endpoint is unauthenticated.
+- **Single-threaded identity linking.** Only an identical identifier type and value
+  links a customer across channels; each channel has its own conversation thread.
+- **At-least-once processing.** Duplicate replies are possible on retries, and there
+  is no dead-letter topic or outbound idempotency handling.
+- **Reference deployment assets.** Compose uses single-node PostgreSQL and Kafka.
+  Kubernetes manifests do not include PostgreSQL, Kafka, ingress controllers, a
+  Gmail credential volume, or a metrics adapter for the Kafka lag HPA metric.
+- **Heuristic quality signal.** Agent confidence is derived from token usage and is
+  not a calibrated correctness measure.
+- **Provider dependency.** Responses, embeddings, and knowledge-base seeding depend
+  on OpenRouter model availability and your account's access; an embedding failure
+  reduces knowledge search to text matching.
 
-*End of Submission*
+## Future improvements
+
+1. Add authentication and authorization (API keys or OIDC), rate limiting, and
+   request IDs; protect the Gmail fetch trigger and transcript access.
+2. Add SSE or WebSocket delivery for web conversations and browser-facing session
+   tokens.
+3. Add a scheduled Gmail ingestion job or Gmail Pub/Sub push handling, with
+   credential mounting in Kubernetes.
+4. Add outbound idempotency keys, dead-letter topics, and a retry policy to move
+   closer to effectively-once delivery.
+5. Introduce database migrations (for example Alembic) and automated backup and
+   restore procedures.
+6. Add Prometheus metrics, OpenTelemetry tracing, and dashboards for queue lag,
+   latency, and ticket SLAs.
+7. Add load, soak, and failure-injection tests, including a 24-hour endurance run.
+8. Expand cross-channel identity resolution to normalized phone and email variants,
+   with explicit customer merge controls.
+9. Add an admin or agent console for conversations, tickets, knowledge-base
+   authoring, and metrics.
+
+## Deployment quick reference
+
+- Local and demo stack: [root README](../README.md#quick-start-with-docker-compose)
+- Deployment guide: [production/README.md](README.md)
+- Kubernetes manifests: [production/k8s/README.md](k8s/README.md)
+
+## Author and license
+
+Written by Sohail Nawaz. Released under the MIT License; see [`LICENSE`](../LICENSE).

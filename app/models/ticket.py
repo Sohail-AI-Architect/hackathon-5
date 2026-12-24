@@ -4,13 +4,18 @@ Ticket Model
 LLM-generated support tickets.
 """
 
-from datetime import datetime
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import String, UUID, JSON, CheckConstraint, Index, DateTime, desc, desc
 import uuid
+from datetime import datetime
+from typing import TYPE_CHECKING, Optional
+
+from sqlalchemy import JSON, UUID, CheckConstraint, DateTime, ForeignKey, Index, String, desc
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.conversation import Conversation
+    from app.models.customer import Customer
 
 
 class Ticket(Base, TimestampMixin):
@@ -27,10 +32,12 @@ class Ticket(Base, TimestampMixin):
     # Foreign keys
     conversation_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("conversations.id", ondelete="CASCADE"),
         nullable=False
     )
     customer_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("customers.id", ondelete="CASCADE"),
         nullable=False
     )
     assigned_agent_id: Mapped[Optional[uuid.UUID]] = mapped_column(

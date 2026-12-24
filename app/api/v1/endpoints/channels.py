@@ -6,9 +6,9 @@ Aggregated router for all channel-specific endpoints.
 
 from fastapi import APIRouter
 
+from app.channels.gmail import router as gmail_router
 from app.channels.web import router as web_router
 from app.channels.whatsapp import router as whatsapp_router
-from app.channels.gmail import router as gmail_router
 
 router = APIRouter(prefix="/channels", tags=["channels"])
 

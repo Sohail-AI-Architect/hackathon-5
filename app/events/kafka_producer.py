@@ -6,17 +6,18 @@ Provides high-level methods for publishing domain events.
 """
 
 import json
-import logging
+import uuid
+from datetime import datetime, timezone
 from typing import Any, Dict, Optional
-from datetime import datetime
+
 from aiokafka import AIOKafkaProducer
 from aiokafka.errors import KafkaError
-import uuid
 
 from app.core.config import settings
-from app.events.topics import KafkaTopics, EventTypes
+from app.core.logging_config import get_logger
+from app.events.topics import EventTypes, KafkaTopics
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class KafkaProducer:
@@ -46,9 +47,7 @@ class KafkaProducer:
             value_serializer=lambda v: json.dumps(v, default=str).encode('utf-8'),
             key_serializer=lambda k: str(k).encode('utf-8') if k else None,
             acks='all',  # Wait for all replicas to acknowledge
-            retries=3,
-            enable_idempotence=True,  # Ensure exactly-once semantics
-            max_in_flight_requests_per_connection=5,
+            enable_idempotence=True,  # Exactly-once producer semantics
         )
 
         try:
@@ -56,14 +55,23 @@ class KafkaProducer:
             logger.info("Kafka producer started", bootstrap_servers=self._bootstrap_servers)
         except KafkaError as e:
             logger.error("Failed to start Kafka producer", error=str(e))
+            await self._safe_stop()
             raise
+
+    async def _safe_stop(self) -> None:
+        """Best-effort cleanup after a failed start."""
+        if self._producer is not None:
+            try:
+                await self._producer.stop()
+            except Exception:  # pragma: no cover - defensive cleanup
+                logger.warning("Failed to stop Kafka producer during cleanup")
+            finally:
+                self._producer = None
 
     async def stop(self) -> None:
         """Stop the Kafka producer."""
-        if self._producer is not None:
-            await self._producer.stop()
-            self._producer = None
-            logger.info("Kafka producer stopped")
+        await self._safe_stop()
+        logger.info("Kafka producer stopped")
 
     async def flush(self, timeout_ms: int = 10000) -> None:
         """Flush any buffered messages."""
@@ -92,7 +100,7 @@ class KafkaProducer:
         message = {
             "event_id": str(uuid.uuid4()),
             "event_type": event_type,
-            "timestamp": datetime.utcnow().isoformat(),
+            "timestamp": datetime.now(timezone.utc).isoformat(),
             "payload": payload
         }
 
@@ -179,7 +187,7 @@ class KafkaProducer:
                 "customer_id": str(customer_id),
                 "priority": priority,
                 "sla_deadline": sla_deadline.isoformat(),
-                "created_at": datetime.utcnow().isoformat()
+                "created_at": datetime.now(timezone.utc).isoformat()
             }
         )
 
@@ -205,7 +213,7 @@ class KafkaProducer:
                 "status": status,
                 "assigned_agent_id": str(assigned_agent_id) if assigned_agent_id else None,
                 "escalation_reason": escalation_reason,
-                "updated_at": datetime.utcnow().isoformat()
+                "updated_at": datetime.now(timezone.utc).isoformat()
             }
         )
 
@@ -227,7 +235,7 @@ class KafkaProducer:
             payload={
                 "ticket_id": str(ticket_id),
                 "resolution_notes": resolution_notes,
-                "resolved_at": datetime.utcnow().isoformat()
+                "resolved_at": datetime.now(timezone.utc).isoformat()
             }
         )
 
@@ -269,7 +277,7 @@ class KafkaProducer:
                 "tool_calls": tool_calls,
                 "tool_response_time_ms": tool_response_time_ms,
                 "error_count": error_count,
-                "recorded_at": datetime.utcnow().isoformat()
+                "recorded_at": datetime.now(timezone.utc).isoformat()
             }
         )
 

@@ -12,10 +12,6 @@ This sender currently handles:
 - Could trigger WebSocket push or SSE event in future
 """
 
-import logging
-from typing import Optional
-from uuid import UUID
-
 from app.channels.models import OutboundMessage
 from app.core.logging_config import get_logger
 

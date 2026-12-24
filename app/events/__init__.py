@@ -1,7 +1,7 @@
 # Events package
-from app.events.topics import KafkaTopics, EventTypes
-from app.events.kafka_producer import kafka_producer
 from app.events.kafka_consumer import kafka_consumer
+from app.events.kafka_producer import kafka_producer
+from app.events.topics import EventTypes, KafkaTopics
 
 __all__ = [
     "KafkaTopics",

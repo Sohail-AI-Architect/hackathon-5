@@ -5,14 +5,15 @@ Generates and manages vector embeddings for knowledge base articles.
 Uses OpenAI's text-embedding-ada-002 (1536 dimensions).
 """
 
-from typing import List, Optional
+from typing import List
+
 import numpy as np
 from openai import AsyncOpenAI
-import logging
 
 from app.core.config import settings
+from app.core.logging_config import get_logger
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class EmbeddingService:

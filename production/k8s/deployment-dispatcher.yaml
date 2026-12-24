@@ -1,0 +1,91 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: customer-success-dispatcher
+  namespace: customer-success-fte
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: customer-success-dispatcher
+  template:
+    metadata:
+      labels:
+        app: customer-success-dispatcher
+    spec:
+      containers:
+        - name: dispatcher
+          image: customer-success-fte-dispatcher:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: APP_ENV
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: APP_ENV
+            - name: LOG_LEVEL
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: LOG_LEVEL
+            - name: KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: KAFKA_BOOTSTRAP_SERVERS
+            - name: KAFKA_GROUP_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: KAFKA_GROUP_ID
+            - name: GMAIL_CREDENTIALS_FILE
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: GMAIL_CREDENTIALS_FILE
+            - name: GMAIL_TOKEN_FILE
+              valueFrom:
+                configMapKeyRef:
+                  name: customer-success-config
+                  key: GMAIL_TOKEN_FILE
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: customer-success-secrets
+                  key: DATABASE_URL
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: customer-success-secrets
+                  key: OPENROUTER_API_KEY
+            - name: TWILIO_ACCOUNT_SID
+              valueFrom:
+                secretKeyRef:
+                  name: customer-success-secrets
+                  key: TWILIO_ACCOUNT_SID
+                  optional: true
+            - name: TWILIO_AUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: customer-success-secrets
+                  key: TWILIO_AUTH_TOKEN
+                  optional: true
+            - name: TWILIO_WHATSAPP_NUMBER
+              valueFrom:
+                secretKeyRef:
+                  name: customer-success-secrets
+                  key: TWILIO_WHATSAPP_NUMBER
+                  optional: true
+            - name: DEFAULT_SENDER_EMAIL
+              valueFrom:
+                secretKeyRef:
+                  name: customer-success-secrets
+                  key: DEFAULT_SENDER_EMAIL
+                  optional: true
+          resources:
+            requests:
+              memory: "256Mi"
+              cpu: "250m"
+            limits:
+              memory: "512Mi"
+              cpu: "500m"

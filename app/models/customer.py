@@ -4,12 +4,18 @@ Customer Model
 Core customer information.
 """
 
-from typing import Optional, List
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import String, UUID, JSON, Index, desc
 import uuid
+from typing import TYPE_CHECKING, List, Optional
+
+from sqlalchemy import JSON, UUID, Index, desc
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+
+if TYPE_CHECKING:
+    from app.models.conversation import Conversation
+    from app.models.customer_identifier import CustomerIdentifier
+    from app.models.ticket import Ticket
 
 
 class Customer(Base, TimestampMixin):

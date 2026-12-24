@@ -4,12 +4,17 @@ Customer Identifier Model
 Channel-specific identifiers linked to a customer.
 """
 
-from typing import Optional
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from sqlalchemy import String, UUID, Boolean, CheckConstraint, Index, func
 import uuid
+from datetime import datetime
+from typing import TYPE_CHECKING
+
+from sqlalchemy import UUID, Boolean, CheckConstraint, DateTime, ForeignKey, Index, String, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+
+if TYPE_CHECKING:
+    from app.models.customer import Customer
 
 
 class CustomerIdentifier(Base):
@@ -26,6 +31,7 @@ class CustomerIdentifier(Base):
     # Foreign keys
     customer_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
+        ForeignKey("customers.id", ondelete="CASCADE"),
         nullable=False
     )
 
@@ -36,7 +42,8 @@ class CustomerIdentifier(Base):
     is_primary: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
 
     # Timestamps
-    created_at: Mapped[str] = mapped_column(
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
         nullable=False,
         server_default=func.now()
     )

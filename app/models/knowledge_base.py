@@ -4,10 +4,11 @@ Knowledge Base Model
 Documentation with vector embeddings for semantic search.
 """
 
-from typing import Optional, List
-from sqlalchemy.orm import Mapped, mapped_column
-from sqlalchemy import String, UUID, JSON, ARRAY, CheckConstraint, Index
 import uuid
+from typing import List, Optional
+
+from sqlalchemy import ARRAY, UUID, Index, String
+from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
 from app.models.types import Vector

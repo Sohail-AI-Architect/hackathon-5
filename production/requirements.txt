@@ -1,9 +1,2 @@
-fastapi
-uvicorn[standard]
-pydantic
-sqlalchemy
-asyncpg
-aiokafka
-prometheus-client
-python-dotenv
-httpx
+# Compatibility shim: the repository root is the single source of truth.
+-r ../requirements.txt
