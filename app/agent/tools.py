@@ -76,7 +76,7 @@ async def _publish_event_safely(publish_coro: Any, event_name: str) -> None:
     try:
         await publish_coro
     except Exception as e:
-        logger.warning("Failed to publish event", event=event_name, error=str(e))
+        logger.warning("Failed to publish event", event_name=event_name, error=str(e))
 
 
 async def create_ticket(
