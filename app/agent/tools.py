@@ -215,7 +215,7 @@ async def search_knowledge_base(
                 FROM knowledge_base
                 WHERE is_active = TRUE
                     AND embedding IS NOT NULL
-                    AND (:category IS NULL OR category = :category)
+                    AND (CAST(:category AS text) IS NULL OR category = CAST(:category AS text))
                 ORDER BY embedding <-> CAST(CAST(:embedding AS text) AS vector)
                 LIMIT :limit
                 """

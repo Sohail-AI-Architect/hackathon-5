@@ -262,7 +262,7 @@ async def test_tools_create_and_update_ticket_survive_kafka_failure(monkeypatch)
         priority="high",
         reason="Integration failure",
     )
-    assert created["success"] is True
+    assert created["success"] is True, created
     ticket_id = uuid.UUID(created["ticket_id"])
     assert created["status"] == "open"
 
