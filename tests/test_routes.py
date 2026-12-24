@@ -49,7 +49,7 @@ class BrokenDB:
 
 
 def test_documented_routes_registered_and_legacy_route_removed():
-    paths = {getattr(route, "path", "") for route in app.routes}
+    paths = set(app.openapi()["paths"])
     required = {
         "/",
         "/api/v1/health",

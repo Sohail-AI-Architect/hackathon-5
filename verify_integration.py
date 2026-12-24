@@ -264,7 +264,7 @@ def main() -> int:
         from main import app
 
         assert isinstance(app, FastAPI)
-        paths = {getattr(route, "path", "") for route in app.routes}
+        paths = set(app.openapi()["paths"])
         required = {
             "/api/v1/health",
             "/api/v1/ready",

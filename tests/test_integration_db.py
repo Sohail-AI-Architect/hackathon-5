@@ -297,16 +297,21 @@ async def test_search_knowledge_base_uses_pgvector(monkeypatch):
     )
 
     async with session_scope() as db:
-        article = KnowledgeBase(
-            title="Reset Your Password",
-            content="Open Settings and choose Forgot Password.",
-            category="account",
-            tags=["password", "account"],
-            embedding=vector,
-            is_active=True,
-            version=1,
+        await db.execute(
+            text(
+                """
+                INSERT INTO knowledge_base (title, content, category, tags, embedding, is_active, version)
+                VALUES (:title, :content, :category, :tags, CAST(CAST(:embedding AS text) AS vector), TRUE, 1)
+                """
+            ),
+            {
+                "title": "Reset Your Password",
+                "content": "Open Settings and choose Forgot Password.",
+                "category": "account",
+                "tags": ["password", "account"],
+                "embedding": "[" + ",".join(str(v) for v in vector) + "]",
+            },
         )
-        db.add(article)
 
     result = await tools_module.search_knowledge_base(
         query="reset password", category="account", limit=5
