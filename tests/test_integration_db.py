@@ -25,6 +25,7 @@ from app.models import (
     Conversation,
     Customer,
     CustomerIdentifier,
+    KnowledgeBase,
     Message,
     Ticket,
 )
@@ -296,19 +297,23 @@ async def test_search_knowledge_base_uses_pgvector(monkeypatch):
     )
 
     async with session_scope() as db:
+        article = KnowledgeBase(
+            title="Reset Your Password",
+            content="Open Settings and choose Forgot Password.",
+            category="account",
+            tags=["password", "account"],
+            is_active=True,
+            version=1,
+        )
+        db.add(article)
+        await db.flush()
         await db.execute(
             text(
-                """
-                INSERT INTO knowledge_base (title, content, category, tags, embedding, is_active, version)
-                VALUES (:title, :content, :category, :tags, CAST(CAST(:embedding AS text) AS vector), TRUE, 1)
-                """
+                "UPDATE knowledge_base SET embedding = CAST(:embedding AS vector) WHERE id = :id"
             ),
             {
-                "title": "Reset Your Password",
-                "content": "Open Settings and choose Forgot Password.",
-                "category": "account",
-                "tags": ["password", "account"],
                 "embedding": "[" + ",".join(str(v) for v in vector) + "]",
+                "id": article.id,
             },
         )
 
