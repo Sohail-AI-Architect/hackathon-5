@@ -25,7 +25,6 @@ from app.models import (
     Conversation,
     Customer,
     CustomerIdentifier,
-    KnowledgeBase,
     Message,
     Ticket,
 )

@@ -19,6 +19,7 @@ from app.core.database import session_scope
 from app.core.logging_config import get_logger
 from app.crud import conversation as conversation_crud
 from app.crud import customer as customer_crud
+from app.crud import customer_identifier as customer_identifier_crud
 from app.crud import message as message_crud
 from app.events import kafka_producer
 from app.models import ChannelConfig
@@ -162,7 +163,7 @@ class ChannelNormalizer:
         # Cross-channel identity: if the same email/phone is already known on
         # another channel, attach a new primary identifier to that customer
         # instead of creating a duplicate profile.
-        linked = await customer_crud.customer_identifier.find_by_type_value(
+        linked = await customer_identifier_crud.find_by_type_value(
             db,
             identifier_type=identifier_type,
             identifier_value=identifier_value,
