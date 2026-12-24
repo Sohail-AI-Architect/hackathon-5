@@ -303,7 +303,7 @@ async def test_search_knowledge_base_uses_pgvector(monkeypatch):
                 INSERT INTO knowledge_base (title, content, category, tags, embedding, is_active, version)
                 VALUES (
                     :title, :content, :category,
-                    CAST(:tags AS text[]),
+                    :tags,
                     CAST(:embedding AS vector),
                     TRUE, 1
                 )
@@ -313,7 +313,7 @@ async def test_search_knowledge_base_uses_pgvector(monkeypatch):
                 "title": "Reset Your Password",
                 "content": "Open Settings and choose Forgot Password.",
                 "category": "account",
-                "tags": "{password,account}",
+                "tags": ["password", "account"],
                 "embedding": "[" + ",".join(str(v) for v in vector) + "]",
             },
         )
