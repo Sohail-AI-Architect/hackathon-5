@@ -66,7 +66,8 @@ def capture_kafka(monkeypatch):
     async def fake_inbound(**kwargs):
         # Verify the rows are already committed and visible to a fresh session.
         async with session_scope() as verify_db:
-            row = await verify_db.get(Message, uuid.UUID(kwargs["message_id"]))
+            message_id = kwargs["message_id"]
+            row = await verify_db.get(Message, message_id if isinstance(message_id, uuid.UUID) else uuid.UUID(str(message_id)))
             assert row is not None
         published["inbound"].append(kwargs)
 
