@@ -18,6 +18,12 @@
 
 ---
 
+## What to try
+
+Start with a synthetic web ticket. Follow the API and storage path before configuring external messaging channels.
+
+[Inspect CI runs](https://github.com/Sohail-AI-Architect/hackathon-5/actions)
+
 ## Overview
 
 Customer Success Digital FTE is an event-driven AI support system that turns inbound customer messages into tracked CRM records, AI-assisted responses, and auditable support actions. It is built for teams that need reliable omnichannel intake, LLM-powered assistance, and a production-minded backend foundation.
@@ -93,6 +99,37 @@ sequenceDiagram
 | `GET` | `/api/v1/conversations/{id}/messages` | Host allowlist; UUID validation; paginated (`skip`, `limit`) | Retrieve conversation transcript/messages in chronological order. |
 
 > API docs are available at `/docs` and `/redoc` when `DEBUG=true`.
+
+<details>
+<summary>Blank configuration checklist</summary>
+
+Copy only the settings you need into local environment files. Keep credentials outside Git.
+
+| Template | Variable | Local value |
+| --- | --- | --- |
+| [.env.example](.env.example) | `DATABASE_URL` | |
+| [.env.example](.env.example) | `OPENROUTER_API_KEY` | |
+| [.env.example](.env.example) | `OPENROUTER_BASE_URL` | |
+| [.env.example](.env.example) | `OPENROUTER_HTTP_REFERER` | |
+| [.env.example](.env.example) | `OPENROUTER_X_TITLE` | |
+| [.env.example](.env.example) | `LLM_MODEL` | |
+| [.env.example](.env.example) | `EMBEDDING_MODEL` | |
+| [.env.example](.env.example) | `KAFKA_BOOTSTRAP_SERVERS` | |
+| [.env.example](.env.example) | `KAFKA_GROUP_ID` | |
+| [.env.example](.env.example) | `APP_NAME` | |
+| [.env.example](.env.example) | `APP_ENV` | |
+| [.env.example](.env.example) | `DEBUG` | |
+| [.env.example](.env.example) | `LOG_LEVEL` | |
+| [.env.example](.env.example) | `CORS_ORIGINS` | |
+| [.env.example](.env.example) | `ALLOWED_HOSTS` | |
+| [.env.example](.env.example) | `TWILIO_ACCOUNT_SID` | |
+| [.env.example](.env.example) | `TWILIO_AUTH_TOKEN` | |
+| [.env.example](.env.example) | `TWILIO_WHATSAPP_NUMBER` | |
+| [.env.example](.env.example) | `DEFAULT_SENDER_EMAIL` | |
+| [.env.example](.env.example) | `GMAIL_CREDENTIALS_FILE` | |
+| [.env.example](.env.example) | `GMAIL_TOKEN_FILE` | |
+
+</details>
 
 ## Quick Start
 
